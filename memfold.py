@@ -129,6 +129,10 @@ def stuck() -> str:
         return "a merge is in progress"
     if git("symbolic-ref", "-q", "HEAD", check=False).returncode:
         return "HEAD is detached"
+    # Left by a git add or commit killed mid-run. Never removed here: a git someone runs in
+    # the store by hand does not take memfold.lock, so a live lock looks the same.
+    if (lock := git_dir / "index.lock").exists():
+        return f"git's index lock is left behind (if no git is running there, rm {lock})"
     return ""
 
 

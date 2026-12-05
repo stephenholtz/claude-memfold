@@ -6,7 +6,7 @@ memfold is not a memory system of its own. It does not change what Claude rememb
 
 Version 0.1.0.
 
-> **Lightly tested.** One person has used it on two Macs since December 2026, with eleven unit tests. It runs on macOS; Linux should work (it locks with `fcntl`) but is untested. It moves your memory folders, so read **Undo** before you link anything.
+> **Lightly tested.** One person has used it on two Macs since December 2026, with twelve unit tests. It runs on macOS; Linux should work (it locks with `fcntl`) but is untested. It moves your memory folders, so read **Undo** before you link anything.
 
 ## How it works
 
@@ -34,6 +34,7 @@ Version 0.1.0.
 
 - **Two machines change the same memory file differently** (an edit against an edit, or against a delete). The pull is aborted, both machines keep their own commits, nothing is pushed, and every sync after that reports `pull failed`. Settle it by hand in the store: `git pull --rebase`, fix the file, `git rebase --continue`.
 - **A sync is killed mid-pull**, for instance by a hook timeout. The store is left mid-rebase. Every later sync refuses with `stopped: a rebase is in progress`, and `memfold status` says `STOPPED`. Settle it by hand. A plain `git rebase --abort` keeps your commit but drops any memory written since, so finish the rebase instead.
+- **A sync is killed during `git add` or `git commit`.** Git's `.git/index.lock` is left in the store. Every later sync refuses with `stopped: git's index lock is left behind`, naming the file, and `memfold status` says `STOPPED`. memfold never removes the lock, because a git you run in the store by hand holds the same file: once no git is running there, delete it.
 - **`MEMORY.md` grows past 200 lines.** Claude Code loads only the first 200, so later memories stop loading. Sync warns when this happens.
 - **Two projects share a folder name.** They share a store folder unless you `link --name` one of them.
 
@@ -121,7 +122,7 @@ The tests cover:
 - the index rebuild
 - two machines merging different memories
 - an edit-against-delete conflict
-- a store left mid-rebase
+- a store left mid-rebase, and one with a left `index.lock`
 - the over-limit `MEMORY.md` warning
 - the slug rule
 - `link`'s move, its rerun and its refusals, a worktree's included

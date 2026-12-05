@@ -145,6 +145,24 @@ class SyncTest(TempHome):
                                capture_output=True, text=True).stdout
         self.assertEqual(before, after)
 
+    def test_refuses_a_store_with_a_left_index_lock_and_never_removes_it(self):
+        laptop, _ = self.two_synced_machines()
+        (laptop / "projects" / "proj" / "new.md").write_text(memory("new", "unsynced"))
+        lock = laptop / ".git" / "index.lock"
+        lock.touch()  # what a sync killed during git add or git commit leaves
+        pushed = self.remote_head()
+        with self.use(laptop):
+            trouble = memfold.sync()
+            self.assertIn(str(lock), trouble)
+            self.assertNotIn("\n", trouble)
+            self.assertTrue(any("STOPPED" in line and "index.lock" in line for line in memfold.status()))
+        self.assertTrue(lock.exists())
+        self.assertEqual(self.remote_head(), pushed)
+        lock.unlink()
+        with self.use(laptop):
+            self.assertEqual(memfold.sync(), "")
+        self.assertNotEqual(self.remote_head(), pushed)
+
 
 class SlugTest(unittest.TestCase):
     def test_every_non_alphanumeric_becomes_a_dash(self):
